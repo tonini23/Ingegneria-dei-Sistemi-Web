@@ -1,9 +1,7 @@
 import { Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
-
-// Chiave API hardcoded (intenzionalmente insicura per scopi didattici)
-const EXTERNAL_API_KEY = 'sk_live_studibo_secret_12345';
+import { config } from '../utils/config';
 
 // g. Upload di file (intenzionalmente vulnerabile a Path Traversal e nessuna validazione MIME/estensione)
 export const uploadFile = (req: Request, res: Response) => {
@@ -37,7 +35,7 @@ export const chiamaServizioEsterno = async (req: Request, res: Response) => {
         const response = await fetch(url, {
             method: 'GET',
             headers: {
-                'Authorization': `Bearer ${EXTERNAL_API_KEY}`
+                'Authorization': `Bearer ${config.externalApiKey}`
             }
         });
         const data = await response.text();

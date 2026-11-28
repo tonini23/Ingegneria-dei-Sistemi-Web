@@ -1,3 +1,4 @@
+import { config } from './utils/config';
 import express, { Express } from "express";
 import cookieParser from "cookie-parser";
 import type { Request, Response, NextFunction } from 'express'; // <--- Nota "import type" e la riga separata
@@ -10,7 +11,7 @@ import { serviziRouter } from './routes/serviziRouter';
 
 // Creazione variabili
 const app: Express = express()
-const port: number = 3001 // Per convenzione sarebbe 3000 ma per problemi personali uso 3001
+const port: number = config.port
 
 
 // Middleware
