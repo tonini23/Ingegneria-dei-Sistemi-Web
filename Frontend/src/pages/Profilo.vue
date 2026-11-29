@@ -5,7 +5,6 @@ import { Prenotazione } from "../types";
 import { auth } from "../stores/auth";
 import { mostraNotifica } from "../notification";
 import { Utente } from "../types";
-import { get } from "http";
 
 // Lista delle prenotazioni dell'utente
 const prenotazioni = ref<Prenotazione[]>([]);
@@ -25,6 +24,7 @@ const formDati = ref({
     Nome: '',
     Cognome: '',
     Email: '',
+    currentPassword: '',
 });
 
 // Funzione per formattare la data
@@ -82,6 +82,7 @@ const getUtenteAndPrenotazioni = async () => {
         // Salviamo l'utente nello stato locale
         utente.value = auth.utente;
         currentUserId.value = auth.utente?.Id ?? null;
+        attivaModifica();
 
         if (currentUserId.value) {
             await getPrenotazioni(currentUserId.value);
@@ -100,6 +101,7 @@ const attivaModifica = () => {
             Nome: utente.value.Nome,
             Cognome: utente.value.Cognome,
             Email: utente.value.Email,
+            currentPassword: '',
         };
         isEditing.value = true;
     }
@@ -113,7 +115,8 @@ const salvaModifiche = async () => {
         await axios.put(`/api/utenti/${utente.value.Id}`, {
             Nome: formDati.value.Nome,
             Cognome: formDati.value.Cognome,
-            Email: formDati.value.Email
+            Email: formDati.value.Email,
+            currentPassword: formDati.value.currentPassword || undefined,
             // Non mandiamo la matricola o il backend la ignora
         });
 
@@ -125,9 +128,10 @@ const salvaModifiche = async () => {
         isEditing.value = false;
         attivaModifica(); // Ricarica i dati nel form
 
-    } catch (error) {
+    } catch (error: any) {
         console.error("Errore salvataggio:", error);
-        mostraNotifica("Errore durante l'aggiornamento.", "error");
+        const messaggio = error.response?.data?.message || "Errore durante l'aggiornamento.";
+        mostraNotifica(messaggio, "error");
     }
 };
 
@@ -209,7 +213,7 @@ onMounted(() => {
                                         :placeholder="auth.utente?.Email || ''"
                                     />
                                 </div>
-                                <div class="d-flex align-items-center">
+                                <div class="d-flex align-items-center mb-2">
                                     <label
                                         class="w-25 text-start"
                                         for="Matricola_"
@@ -222,6 +226,21 @@ onMounted(() => {
                                         id="Matricola_"
                                         :value="auth.utente?.Matricola || ''"
                                         readonly
+                                    />
+                                </div>
+                                <div class="d-flex align-items-center">
+                                    <label
+                                        class="w-25 text-start"
+                                        for="CurrentPassword_"
+                                        >Password attuale</label
+                                    >
+                                    <input
+                                        type="password"
+                                        class="profile-input"
+                                        name="currentPassword"
+                                        id="CurrentPassword_"
+                                        v-model="formDati.currentPassword"
+                                        placeholder="Richiesta per cambio email"
                                     />
                                 </div>
                             </div>
@@ -380,7 +399,7 @@ onMounted(() => {
                                                 class="profile-input"
                                                 name="Nome"
                                                 id="Nome"
-                                                :value="auth.utente?.Nome || ''"
+                                                v-model="formDati.Nome"
                                                 :placeholder="auth.utente?.Nome || ''"
                                                 
                                             />
@@ -398,9 +417,7 @@ onMounted(() => {
                                                 class="profile-input"
                                                 name="Cognome"
                                                 id="Cognome"
-                                                :value="
-                                                    auth.utente?.Cognome || ''
-                                                "
+                                                v-model="formDati.Cognome"
                                                 :placeholder="auth.utente?.Cognome || ''"
                                                 
                                             />
@@ -418,14 +435,12 @@ onMounted(() => {
                                                 class="profile-input"
                                                 name="Email"
                                                 id="Email"
-                                                :value="
-                                                    auth.utente?.Email || ''
-                                                "
+                                                v-model="formDati.Email"
                                                 :placeholder="auth.utente?.Email || ''"
                                                 
                                             />
                                         </div>
-                                        <div class="d-flex align-items-center">
+                                        <div class="d-flex align-items-center mb-3">
                                             <label
                                                 class="w-25 text-start"
                                                 for="Matricola"
@@ -440,6 +455,21 @@ onMounted(() => {
                                                     auth.utente?.Matricola || ''
                                                 "
                                                 readonly
+                                            />
+                                        </div>
+                                        <div class="d-flex align-items-center">
+                                            <label
+                                                class="w-25 text-start"
+                                                for="CurrentPassword"
+                                                >Password attuale</label
+                                            >
+                                            <input
+                                                type="password"
+                                                class="profile-input"
+                                                name="currentPassword"
+                                                id="CurrentPassword"
+                                                v-model="formDati.currentPassword"
+                                                placeholder="Richiesta per cambio email"
                                             />
                                         </div>
                                     </div>

@@ -45,6 +45,9 @@ export const auth = {
     } finally {
       authState.utente = null;
       authState.isLoggedIn = false;
+      // Pulizia storage lato client alla disconnessione (A04:2025 - Client-Side Data Protection)
+      sessionStorage.clear();
+      localStorage.clear();
     }
   },
 };

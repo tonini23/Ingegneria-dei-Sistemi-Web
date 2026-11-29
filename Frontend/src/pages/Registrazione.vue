@@ -52,6 +52,23 @@ export default defineComponent({
           return;
         }
 
+        // Controllo robustezza password (verificata anche lato server)
+        const uppercaseCount = (this.password.match(/[A-Z]/g) || []).length;
+        const digitCount = (this.password.match(/[0-9]/g) || []).length;
+        const specialCount = (this.password.match(/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/g) || []).length;
+        if (
+          this.password.length < 16 ||
+          uppercaseCount < 2 ||
+          digitCount < 2 ||
+          specialCount < 2
+        ) {
+          mostraNotifica(
+            "La password deve avere almeno 16 caratteri, 2 maiuscole, 2 cifre e 2 caratteri speciali.",
+            "error"
+          );
+          return;
+        }
+
         try {
           await axios.post("/api/auth/registrazione", {
             nome: this.nome,
