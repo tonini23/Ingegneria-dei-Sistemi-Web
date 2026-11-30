@@ -1,18 +1,17 @@
 import { Request, Response } from 'express';
-import { connection } from '../utils/db';
-import { QueryError, RowDataPacket } from 'mysql2';
+import { RowDataPacket } from 'mysql2';
+import { pool } from '../utils/db';
 
 async function getAllMaterie(req: Request, res: Response) {
-    const sql = 'SELECT * FROM materie';
-
-    connection.query(sql, (error: QueryError | null, results: RowDataPacket[]) => {
-        if (error) {
-            console.error("Errore recupero materie:", error);
-            res.status(500).send('Errore del server');
-        } else {
-            res.json(results);
-        }
-    });
-};
+    try {
+        const [results] = await pool
+            .promise()
+            .execute<RowDataPacket[]>('SELECT Id, Nome, Corso FROM materie LIMIT 100');
+        res.json(results);
+    } catch (error) {
+        console.error('Errore recupero materie:', error);
+        res.status(500).json({ message: 'Errore del server' });
+    }
+}
 
 export { getAllMaterie };

@@ -3,17 +3,19 @@ import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { pool } from '../utils/db';
 import { GetUtenteVerificato } from '../utils/auth';
 import { isOwnerOrAdmin } from '../middleware/authMiddleware';
+import { addPrenotazioneSchema, cercaDisponibilitaQuerySchema, escapeLike, formatZodError, positiveIntIdSchema} from '../utils/validation';
 
 async function allPrenotazioni(req: Request, res: Response) {
     try {
         const utenteLoggato = req.utente!;
-        const userId = Number(req.params.id);
-
+        const parsedId = positiveIntIdSchema.safeParse(req.params.id);
         // Controllo Anti-IDOR (A01:2025): solo il proprietario o un admin può leggere le prenotazioni
-        if (!Number.isInteger(userId) || userId <= 0) {
-            res.status(400).json({ message: 'ID utente non valido.' });
+        if (!parsedId.success) {
+            res.status(400).json({ message: formatZodError(parsedId.error) });
             return;
         }
+
+        const userId = parsedId.data;
         if (!isOwnerOrAdmin(utenteLoggato, userId)) {
             res.status(403).json({ message: 'Non autorizzato a visualizzare le prenotazioni di un altro utente.' });
             return;
@@ -33,6 +35,7 @@ async function allPrenotazioni(req: Request, res: Response) {
             LEFT JOIN utenti s ON p.id_studente = s.Id
             WHERE p.id_studente = ? OR p.id_tutor = ?
             ORDER BY p.Data DESC, p.Ora DESC
+            LIMIT 100
         `;
 
         const [results] = await pool.promise().execute<RowDataPacket[]>(sql, [userId, userId]);
@@ -46,8 +49,12 @@ async function allPrenotazioni(req: Request, res: Response) {
 async function addPrenotazione(req: Request, res: Response) {
     try {
         const tutorId = req.utente!.Id;
-        const { id_materia, data, ora, localita } = req.body ?? {};
-
+        const parsed = addPrenotazioneSchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+            res.status(400).json({ message: formatZodError(parsed.error) });
+            return;
+        }
+        const { id_materia, data, ora, localita } = parsed.data;
         // Query di inserimento nella tabella 'prenotazioni'
         const sql = `
             INSERT INTO prenotazioni (id_tutor, id_materia, Data, Ora, Localita)
@@ -56,7 +63,11 @@ async function addPrenotazione(req: Request, res: Response) {
 
         await pool.promise().execute(sql, [tutorId, id_materia, data, ora, localita]);
         res.status(201).json({ message: 'Prenotazione creata con successo' });
-    } catch (error) {
+    } catch (error: any) {
+        if (error?.code === 'ER_NO_REFERENCED_ROW_2') {
+            res.status(400).json({ message: 'Materia selezionata non valida.' });
+            return;
+        }
         console.error('Errore DB addPrenotazione:', error);
         res.status(500).json({ message: 'Errore salvataggio prenotazione' });
     }
@@ -65,12 +76,12 @@ async function addPrenotazione(req: Request, res: Response) {
 async function deletePrenotazione(req: Request, res: Response) {
     try {
         const utenteLoggato = req.utente!;
-        const id_prenotazione = Number(req.params.id);
-
-        if (!Number.isInteger(id_prenotazione) || id_prenotazione <= 0) {
-            res.status(400).json({ message: 'ID prenotazione non valido.' });
+        const parsedId = positiveIntIdSchema.safeParse(req.params.id);
+        if (!parsedId.success) {
+            res.status(400).json({ message: formatZodError(parsedId.error) });
             return;
         }
+        const id_prenotazione = parsedId.data;
 
         const [rows] = await pool
             .promise()
@@ -116,9 +127,20 @@ async function deletePrenotazione(req: Request, res: Response) {
 
 async function cercaDisponibilita(req: Request, res: Response) {
     try {
-        const { data, id_materia, id_tutor, localita } = req.query;
+        
+        // Rimuoviamo eventuali query param vuoti (es. ?localita=) prima della validazione allow-list
+        const rawQuery = Object.fromEntries(
+            Object.entries(req.query).filter(([, v]) => v !== '' && v !== undefined)
+        );
+        const parsed = cercaDisponibilitaQuerySchema.safeParse(rawQuery);
+        if (!parsed.success) {
+            res.status(400).json({ message: formatZodError(parsed.error) });
+            return;
+        }
 
-    // Ottieni l'utente corrente per escludere le sue prenotazioni (se è un tutor)
+        const { data, id_materia, id_tutor, localita, orderBy } = parsed.data;
+        
+        // Ottieni l'utente corrente per escludere le sue prenotazioni (se è un tutor)
         const utenteLoggato = await GetUtenteVerificato(req, res);
 
         let sql = `
@@ -155,12 +177,13 @@ async function cercaDisponibilita(req: Request, res: Response) {
             params.push(id_tutor); 
         }
         if (localita) { 
-            sql += ` AND p.Localita LIKE ?`; 
-            params.push(`%${localita}%`);
+            sql += ` AND p.Localita LIKE ? ESCAPE '\\\\'`;
+            params.push(`%${escapeLike(localita)}%`);
         }
 
         // Ordina per data e ora più vicine
-        sql += ` ORDER BY p.Data ASC, p.Ora ASC`;
+        const safeOrderColumn = orderBy === 'Ora' ? 'p.Ora ASC, p.Data ASC' : 'p.Data ASC, p.Ora ASC';
+        sql += ` ORDER BY ${safeOrderColumn} LIMIT 100`;
 
         const [results] = await pool.promise().execute<RowDataPacket[]>(sql, params);
         res.json(results);
@@ -175,13 +198,13 @@ async function cercaDisponibilita(req: Request, res: Response) {
 async function prenotaLezione(req: Request, res: Response) {
     try {
         const utenteLoggato = req.utente!;
-        const id_prenotazione = Number(req.params.id); // L'ID della lezione da prenotare
-
-        if (!Number.isInteger(id_prenotazione) || id_prenotazione <= 0) {
-            res.status(400).json({ message: 'ID prenotazione non valido.' });
+        const parsedId = positiveIntIdSchema.safeParse(req.params.id); // L'ID della lezione da prenotare
+        if (!parsedId.success) {
+            res.status(400).json({ message: formatZodError(parsedId.error) });
             return;
         }
 
+        const id_prenotazione = parsedId.data;
         // UPDATE atomica: previene race condition (TOCTOU) e impedisce a un tutor di prenotare la propria lezione
         const [result] = await pool
             .promise()

@@ -4,6 +4,7 @@ import { pool } from '../utils/db';
 import { GetUtenteVerificato, SetUtente, UnsetUtente, Utente } from '../utils/auth';
 import { isOwnerOrAdmin } from '../middleware/authMiddleware';
 import { getPasswordValidationErrors, hashPassword, verifyDummyPassword, verifyPassword } from '../utils/password';
+import { formatZodError, loginSchema, positiveIntIdSchema, registrazioneSchema, updateUtenteSchema } from '../utils/validation';
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
@@ -15,8 +16,13 @@ export const registrazione = async (req: Request, res: Response) => {
             return;
         }
 
-        const { nome, cognome, matricola, email, password } = req.body ?? {};
-        const emailNorm = typeof email === 'string' ? email.trim().toLowerCase() : '';
+        // Validazione allow-list strict degli input (A05/A06:2025)
+        const parsed = registrazioneSchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+            res.status(400).json({ message: formatZodError(parsed.error) });
+            return;
+        }
+        const { nome, cognome, matricola, email, password } = parsed.data;
 
         // Policy robustezza password lato server (A07:2025)
         const passwordErrors = getPasswordValidationErrors(password);
@@ -32,7 +38,7 @@ export const registrazione = async (req: Request, res: Response) => {
             .promise()
             .execute<RowDataPacket[]>(
                 'SELECT Id FROM utenti WHERE Email = ? OR Matricola = ? LIMIT 1',
-                [emailNorm, matricola]
+                [email, matricola]
             );
 
         if (esistenti.length > 0) {
@@ -46,7 +52,7 @@ export const registrazione = async (req: Request, res: Response) => {
             .promise()
             .execute<ResultSetHeader>(
                 'INSERT INTO utenti (Nome, Cognome, Matricola, Email, Password, Ruolo) VALUES (?, ?, ?, ?, ?, ?)',
-                [nome, cognome, matricola, emailNorm, passwordHash, 'user']
+                [nome, cognome, matricola, email, passwordHash, 'user']
             );
 
         // Seleziona solo i campi pubblici 
@@ -78,14 +84,18 @@ export const login = async (req: Request, res: Response) => {
             return;
         }
 
-        const { email, password } = req.body ?? {};
-        const emailNorm = typeof email === 'string' ? email.trim().toLowerCase() : '';
+        const parsed = loginSchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+            res.status(401).json({ message: 'Email o password non validi' });
+            return;
+        }
+        const { email, password } = parsed.data;
 
         const [results] = await pool
             .promise()
             .execute<RowDataPacket[]>(
                 'SELECT Id, Password, Ruolo, token_version, failed_login_attempts, locked_until FROM utenti WHERE Email = ? LIMIT 1',
-                [emailNorm]
+                [email]
             );
 
         const utenteData = results[0];
@@ -172,18 +182,24 @@ export const updateUtente = async (req: Request, res: Response) => {
     try {
         const utenteLoggato = req.utente!;
 
-        const targetId = Number(req.params.id);
-        if (!Number.isInteger(targetId) || targetId <= 0) {
-            res.status(400).json({ message: 'ID utente non valido.' });
+        const parsedId = positiveIntIdSchema.safeParse(req.params.id);
+        if (!parsedId.success) {
+            res.status(400).json({ message: formatZodError(parsedId.error) });
             return;
         }
+        const targetId = parsedId.data;
+
         if (!isOwnerOrAdmin(utenteLoggato, targetId)) {
             res.status(403).json({ message: 'Non autorizzato a modificare questo profilo.' });
             return;
         }
 
-        const { Nome, Cognome, Email, currentPassword } = req.body ?? {};
-        const emailNorm = typeof Email === 'string' ? Email.trim().toLowerCase() : '';
+        const parsedBody = updateUtenteSchema.safeParse(req.body ?? {});
+        if (!parsedBody.success) {
+            res.status(400).json({ message: formatZodError(parsedBody.error) });
+            return;
+        }
+        const { Nome, Cognome, Email, currentPassword } = parsedBody.data;
 
         const [rows] = await pool
             .promise()
@@ -197,11 +213,11 @@ export const updateUtente = async (req: Request, res: Response) => {
             return;
         }
 
-        const emailChanged = emailNorm !== target.Email.toLowerCase();
+        const emailChanged = Email !== target.Email.toLowerCase();
 
         // Verifica password attuale prima di modificare un dato sensibile come l'email (A07:2025)
         if (emailChanged && utenteLoggato.Id === targetId) {
-            const { valid } = await verifyPassword(currentPassword, target.Password);
+            const { valid } = await verifyPassword(currentPassword ?? '', target.Password);
             if (!valid) {
                 res.status(401).json({ message: "Password attuale richiesta o non corretta per cambiare l'email." });
                 return;
@@ -214,7 +230,7 @@ export const updateUtente = async (req: Request, res: Response) => {
             .promise()
             .execute(
                 'UPDATE utenti SET Nome = ?, Cognome = ?, Email = ?, token_version = ? WHERE Id = ?',
-                [Nome, Cognome, emailNorm, newTokenVersion, targetId]
+                [Nome, Cognome, Email, newTokenVersion, targetId]
             );
 
         // Se è cambiata l'email dell'utente loggato, rigenera il cookie con la nuova token_version
