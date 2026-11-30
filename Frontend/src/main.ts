@@ -31,7 +31,7 @@ const router: Router = createRouter({
     { path: '/studente', component: Studente },
     { path: '/tutor', component: Tutor },
     { path: '/admin', component: Admin, meta: { requiresAdmin: true } },
-    { path: '/servizi', component: Servizi },
+    { path: '/servizi', component: Servizi, meta: { requiresAuth: true } },
     { path: '/pass_dimenticata', component: PassDimenticata },
     { path: "/:pathMatch(.*)*", component: NotFound } 
   ]
@@ -39,14 +39,14 @@ const router: Router = createRouter({
 
 // Guardia lato client (solo UX; l'autorizzazione effettiva è sempre verificata lato server)
 router.beforeEach(async (to) => {
-  if (to.meta.requiresAdmin) {
+  if (to.meta.requiresAdmin || to.meta.requiresAuth) {
     if (!auth.isLoggedIn) {
       await auth.checkAuth();
     }
     if (!auth.isLoggedIn) {
       return '/login';
     }
-    if (auth.utente?.Ruolo !== 'admin') {
+    if (to.meta.requiresAdmin && auth.utente?.Ruolo !== 'admin') {
       return '/';
     }
   }

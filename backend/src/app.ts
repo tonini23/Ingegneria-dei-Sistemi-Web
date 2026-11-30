@@ -17,8 +17,9 @@ const port: number = config.port
 // Middleware
 app.use(express.static('public'));
 app.use(express.static('dist-frontend')); 
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+app.use('/api/upload', express.json({ limit: '3mb' }));
+app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 
 // Rotte

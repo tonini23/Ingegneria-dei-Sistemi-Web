@@ -127,6 +127,19 @@ export const cercaDisponibilitaQuerySchema = z
     })
     .strict();
 
+export const uploadFileSchema = z
+    .object({
+        filename: z.string().trim().min(1, 'Nome file obbligatorio.').max(255, 'Nome file troppo lungo.'),
+        content: z.string().min(1, 'Contenuto file obbligatorio.'),
+    })
+    .strict();
+
+export const externalServiceSchema = z
+    .object({
+        url: z.string().trim().url('URL non valido.').max(500, 'URL troppo lungo.'),
+    })
+    .strict();
+
 // Escapa i metacaratteri wildcard SQL prima di usarli in clausole LIKE ... ESCAPE '\\'
 export const escapeLike = (value: string): string => {
     return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
