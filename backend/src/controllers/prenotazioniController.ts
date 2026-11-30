@@ -1,198 +1,205 @@
 import { Request, Response } from 'express';
-import { connection } from '../utils/db'; 
-import { QueryError, RowDataPacket } from 'mysql2';
-import { GetUtente } from '../utils/auth';
+import { ResultSetHeader, RowDataPacket } from 'mysql2';
+import { pool } from '../utils/db';
+import { GetUtenteVerificato } from '../utils/auth';
+import { isOwnerOrAdmin } from '../middleware/authMiddleware';
 
 async function allPrenotazioni(req: Request, res: Response) {
-    const userId = req.params.id;
+    try {
+        const utenteLoggato = req.utente!;
+        const userId = Number(req.params.id);
 
-    // Usiamo LEFT JOIN per lo studente perché potrebbe non esserci ancora (id_studente NULL)
-    const sql = `
-        SELECT 
-            p.*, 
-            m.Nome AS materia_nome,
-            s.Nome AS nome_studente, 
-            s.Cognome AS cognome_studente,
-            t.Nome AS nome_tutor,
-            t.Cognome AS cognome_tutor
-        FROM prenotazioni p
-        JOIN materie m ON p.id_materia = m.Id
-        JOIN utenti t ON p.id_tutor = t.Id       -- Join per i dati del Tutor
-        LEFT JOIN utenti s ON p.id_studente = s.Id -- Left Join per i dati dello Studente
-        WHERE p.id_studente = ? OR p.id_tutor = ?
-        ORDER BY p.Data DESC, p.Ora DESC
-    `;
-
-    connection.query(
-        sql,
-        [userId, userId], // Passiamo l'ID due volte (per il WHERE OR)
-        function (error: QueryError | null, results: RowDataPacket[]) {
-            if (error) {
-                console.error("Errore DB:", error);
-                res.status(500).send('Errore del server');
-            } else {
-                res.json(results);
-            }
+        // Controllo Anti-IDOR (A01:2025): solo il proprietario o un admin può leggere le prenotazioni
+        if (!Number.isInteger(userId) || userId <= 0) {
+            res.status(400).json({ message: 'ID utente non valido.' });
+            return;
         }
-    );
+        if (!isOwnerOrAdmin(utenteLoggato, userId)) {
+            res.status(403).json({ message: 'Non autorizzato a visualizzare le prenotazioni di un altro utente.' });
+            return;
+        }
+
+        const sql = `
+            SELECT 
+                p.*, 
+                m.Nome AS materia_nome,
+                s.Nome AS nome_studente, 
+                s.Cognome AS cognome_studente,
+                t.Nome AS nome_tutor,
+                t.Cognome AS cognome_tutor
+            FROM prenotazioni p
+            JOIN materie m ON p.id_materia = m.Id
+            JOIN utenti t ON p.id_tutor = t.Id
+            LEFT JOIN utenti s ON p.id_studente = s.Id
+            WHERE p.id_studente = ? OR p.id_tutor = ?
+            ORDER BY p.Data DESC, p.Ora DESC
+        `;
+
+        const [results] = await pool.promise().execute<RowDataPacket[]>(sql, [userId, userId]);
+        res.json(results);
+    } catch (error) {
+        console.error('Errore DB allPrenotazioni:', error);
+        res.status(500).json({ message: 'Errore del server' });
+    }
 }
 
-
 async function addPrenotazione(req: Request, res: Response) {
-    // Prendiamo l'ID dal Token
+    try {
+        const tutorId = req.utente!.Id;
+        const { id_materia, data, ora, localita } = req.body ?? {};
 
-    const utenteLoggato = GetUtente(req, res);
+        // Query di inserimento nella tabella 'prenotazioni'
+        const sql = `
+            INSERT INTO prenotazioni (id_tutor, id_materia, Data, Ora, Localita)
+            VALUES (?, ?, ?, ?, ?)
+        `;
 
-
-    if (!utenteLoggato) {
-        res.status(401).json({ message: 'Devi essere loggato come Tutor.' });
-        return;
+        await pool.promise().execute(sql, [tutorId, id_materia, data, ora, localita]);
+        res.status(201).json({ message: 'Prenotazione creata con successo' });
+    } catch (error) {
+        console.error('Errore DB addPrenotazione:', error);
+        res.status(500).json({ message: 'Errore salvataggio prenotazione' });
     }
-
-    const { id_materia, data, ora, localita } = req.body;
-    const tutorId = utenteLoggato.Id; // Usiamo l'ID reale
-
-    console.log("Inserimento in prenotazioni:", { tutorId, id_materia, data, ora, localita });
-
-    // Query di inserimento nella tabella 'prenotazioni'
-    const sql = `
-        INSERT INTO prenotazioni (id_tutor, id_materia, Data, Ora, Localita)
-        VALUES (?, ?, ?, ?, ?)
-    `;
-
-    connection.query(
-        sql,
-        [tutorId, id_materia, data, ora, localita],
-        function (error: QueryError | null, results: RowDataPacket[]) {
-            if (error) {
-                console.error("Errore DB:", error);
-                res.status(500).send('Errore salvataggio prenotazione');
-            } else {
-                res.json({ message: "Prenotazione creata con successo" });
-            }
-        }
-    );
 }
 
 async function deletePrenotazione(req: Request, res: Response) {
-    const utenteLoggato = GetUtente(req, res);
-    const id_prenotazione = req.params.id;
+    try {
+        const utenteLoggato = req.utente!;
+        const id_prenotazione = Number(req.params.id);
 
-    if (!utenteLoggato) {
-        res.status(401).json({ message: "Non autorizzato" });
-        return;
-    }
-
-    let sql = "";
-    
-    console.log(`Tutor ${utenteLoggato.Id} elimina disponibilità ${id_prenotazione}`);
-    sql = "DELETE FROM prenotazioni WHERE Id = ?";
-
-    connection.query(sql, [id_prenotazione], (err: QueryError | null, results: any) => {
-        if (err) {
-            console.error("Errore disdetta:", err);
-            res.status(500).json({ message: "Errore nel database" });
-        } else if (results.affectedRows === 0) {
-            // Questo è il controllo che mancava!
-            res.status(404).json({ message: "Prenotazione non trovata o già cancellata" });
-        } else {
-            res.json({ message: "Disdetta effettuata con successo" });
+        if (!Number.isInteger(id_prenotazione) || id_prenotazione <= 0) {
+            res.status(400).json({ message: 'ID prenotazione non valido.' });
+            return;
         }
-    });
+
+        const [rows] = await pool
+            .promise()
+            .execute<RowDataPacket[]>(
+                'SELECT Id, id_tutor, id_studente FROM prenotazioni WHERE Id = ? LIMIT 1',
+                [id_prenotazione]
+            );
+
+        if (rows.length === 0) {
+            res.status(404).json({ message: 'Prenotazione non trovata o già cancellata' });
+            return;
+        }
+
+        const prenotazione = rows[0];
+
+        // Anti-IDOR + logica di business:
+        // - Il tutor proprietario o un admin elimina l'intero slot
+        // - Lo studente prenotato libera lo slot (imposta id_studente = NULL) senza distruggere la disponibilità del tutor
+        // - Qualsiasi altro utente riceve 403 Forbidden
+        if (isOwnerOrAdmin(utenteLoggato, prenotazione.id_tutor)) {
+            await pool.promise().execute('DELETE FROM prenotazioni WHERE Id = ?', [id_prenotazione]);
+            res.json({ message: 'Disponibilità eliminata con successo' });
+            return;
+        }
+
+        if (prenotazione.id_studente === utenteLoggato.Id) {
+            await pool
+                .promise()
+                .execute(
+                    'UPDATE prenotazioni SET id_studente = NULL WHERE Id = ? AND id_studente = ?',
+                    [id_prenotazione, utenteLoggato.Id]
+                );
+            res.json({ message: 'Disdetta effettuata con successo' });
+            return;
+        }
+
+        res.status(403).json({ message: 'Non autorizzato a disdire o eliminare questa prenotazione.' });
+    } catch (err) {
+        console.error('Errore disdetta:', err);
+        res.status(500).json({ message: 'Errore nel database' });
+    }
 }
 
 async function cercaDisponibilita(req: Request, res: Response) {
-    const { data, id_materia, id_tutor, localita } = req.query;
-    
+    try {
+        const { data, id_materia, id_tutor, localita } = req.query;
+
     // Ottieni l'utente corrente per escludere le sue prenotazioni (se è un tutor)
-    const utenteLoggato = GetUtente(req, res);
-    
-    // Query: Seleziona tutto da prenotazioni dove NON c'è ancora uno studente
-    let sql = `
-        SELECT 
-            p.Id, p.Data, p.Ora, p.Localita,
-            p.id_materia, p.id_tutor,
-            m.Nome as materia_nome,
-            u.Nome as tutor_nome, u.Cognome as tutor_cognome
-        FROM prenotazioni p
-        JOIN materie m ON p.id_materia = m.Id
-        JOIN utenti u ON p.id_tutor = u.Id
-        WHERE p.id_studente IS NULL
-    `;
+        const utenteLoggato = await GetUtenteVerificato(req, res);
 
-    const params: any[] = [];
+        let sql = `
+            SELECT
+                p.Id, p.Data, p.Ora, p.Localita,
+                p.id_materia, p.id_tutor,
+                m.Nome as materia_nome,
+                u.Nome as tutor_nome, u.Cognome as tutor_cognome
+            FROM prenotazioni p
+            JOIN materie m ON p.id_materia = m.Id
+            JOIN utenti u ON p.id_tutor = u.Id
+            WHERE p.id_studente IS NULL
+        `;
 
-    // ESCLUDI le prenotazioni create dal tutor corrente
-    if (utenteLoggato && utenteLoggato.Id) {
-        sql += ` AND p.id_tutor != ?`;
-        params.push(utenteLoggato.Id);
-    }
+        const params: any[] = [];
 
-    // Filtri opzionali (mantenuti per compatibilità ma non usati per il matching)
-    if (data) { 
-        sql += ` AND p.Data = ?`; 
-        params.push(data); 
-    }
-    if (id_materia) { 
-        sql += ` AND p.id_materia = ?`; 
-        params.push(id_materia); 
-    }
-    if (id_tutor) { 
-        sql += ` AND p.id_tutor = ?`; 
-        params.push(id_tutor); 
-    }
-    if (localita) { 
-        sql += ` AND p.Localita LIKE ?`; 
-        params.push(`%${localita}%`);
-    }
-
-    // Ordina per data e ora più vicine
-    sql += ` ORDER BY p.Data ASC, p.Ora ASC`;
-
-    connection.query(sql, params, (err, results) => {
-        if (err) {
-            console.error("Errore ricerca:", err);
-            res.status(500).send('Errore server durante la ricerca');
-        } else {
-            res.json(results);
+        // ESCLUDI le prenotazioni create dal tutor corrente
+        if (utenteLoggato) {
+            sql += ' AND p.id_tutor != ?';
+            params.push(utenteLoggato.Id);
         }
-    });
+
+        // Filtri opzionali (mantenuti per compatibilità ma non usati per il matching)
+        if (data) { 
+            sql += ` AND p.Data = ?`; 
+            params.push(data); 
+        }
+        if (id_materia) { 
+            sql += ` AND p.id_materia = ?`; 
+            params.push(id_materia); 
+        }
+        if (id_tutor) { 
+            sql += ` AND p.id_tutor = ?`; 
+            params.push(id_tutor); 
+        }
+        if (localita) { 
+            sql += ` AND p.Localita LIKE ?`; 
+            params.push(`%${localita}%`);
+        }
+
+        // Ordina per data e ora più vicine
+        sql += ` ORDER BY p.Data ASC, p.Ora ASC`;
+
+        const [results] = await pool.promise().execute<RowDataPacket[]>(sql, params);
+        res.json(results);
+    } catch (err) {
+        console.error('Errore ricerca:', err);
+        res.status(500).json({ message: 'Errore server durante la ricerca' });
+    }
 }
 
 
 // PRENOTA LA LEZIONE 
 async function prenotaLezione(req: Request, res: Response) {
-    const utenteLoggato = GetUtente(req, res);
-    const id_prenotazione = req.params.id; // L'ID della lezione da prenotare
+    try {
+        const utenteLoggato = req.utente!;
+        const id_prenotazione = Number(req.params.id); // L'ID della lezione da prenotare
 
-    if (!utenteLoggato) {
-        res.status(401).json({ message: "Devi essere loggato per prenotare." });
-        return;
-    }
-
-    // Controlliamo che la lezione sia ancora libera
-    const checkSql = "SELECT * FROM prenotazioni WHERE Id = ? AND id_studente IS NULL";
-    
-    connection.query(checkSql, [id_prenotazione], (err, results: any) => {
-        if (err || results.length === 0) {
-            res.status(400).json({ message: "Lezione non disponibile o inesistente." });
+        if (!Number.isInteger(id_prenotazione) || id_prenotazione <= 0) {
+            res.status(400).json({ message: 'ID prenotazione non valido.' });
             return;
         }
 
-        // Se è libera, assegniamo lo studente
-        const updateSql = "UPDATE prenotazioni SET id_studente = ? WHERE Id = ?";
-        connection.query(updateSql, [utenteLoggato.Id || utenteLoggato.Id, id_prenotazione], (errUpdate) => {
-            if (errUpdate) {
-                console.error(errUpdate);
-                res.status(500).json({ message: "Errore durante la prenotazione." });
-            } else {
-                res.json({ message: "Prenotazione confermata con successo!" });
-            }
-        });
-    });
+        // UPDATE atomica: previene race condition (TOCTOU) e impedisce a un tutor di prenotare la propria lezione
+        const [result] = await pool
+            .promise()
+            .execute<ResultSetHeader>(
+                'UPDATE prenotazioni SET id_studente = ? WHERE Id = ? AND id_studente IS NULL AND id_tutor != ?',
+                [utenteLoggato.Id, id_prenotazione, utenteLoggato.Id]
+            );
+
+        if (result.affectedRows === 0) {
+            res.status(400).json({ message: 'Lezione non disponibile, inesistente o non prenotabile.' });
+            return;
+        }
+
+        res.json({ message: 'Prenotazione confermata con successo!' });
+    } catch (err) {
+        console.error('Errore prenotazione:', err);
+        res.status(500).json({ message: 'Errore durante la prenotazione.' });
+    }
 }
-
-
-
 
 export { allPrenotazioni, addPrenotazione, deletePrenotazione, cercaDisponibilita, prenotaLezione };

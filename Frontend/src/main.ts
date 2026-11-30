@@ -18,6 +18,7 @@ import Tutor from './pages/Tutor.vue';
 import Admin from './pages/Admin.vue';
 import Servizi from './pages/Servizi.vue';
 import NotFound from './pages/NotFound.vue';
+import { auth } from './stores/auth';
 
 
 const router: Router = createRouter({
@@ -29,12 +30,27 @@ const router: Router = createRouter({
     { path: '/profilo', component: Profilo },
     { path: '/studente', component: Studente },
     { path: '/tutor', component: Tutor },
-    { path: '/admin', component: Admin },
+    { path: '/admin', component: Admin, meta: { requiresAdmin: true } },
     { path: '/servizi', component: Servizi },
     { path: '/pass_dimenticata', component: PassDimenticata },
     { path: "/:pathMatch(.*)*", component: NotFound } 
   ]
 })
+
+// Guardia lato client (solo UX; l'autorizzazione effettiva è sempre verificata lato server)
+router.beforeEach(async (to) => {
+  if (to.meta.requiresAdmin) {
+    if (!auth.isLoggedIn) {
+      await auth.checkAuth();
+    }
+    if (!auth.isLoggedIn) {
+      return '/login';
+    }
+    if (auth.utente?.Ruolo !== 'admin') {
+      return '/';
+    }
+  }
+});
 
 createApp(App)
 .use(router)

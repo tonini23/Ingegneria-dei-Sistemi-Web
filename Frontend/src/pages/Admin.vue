@@ -7,29 +7,32 @@ const utenti = ref<Utente[]>([]);
 const errore = ref('');
 
 const caricaUtenti = async () => {
+    errore.value = '';
     try {
         const res = await axios.get('/api/admin/utenti');
         utenti.value = res.data;
-    } catch (err) {
-        errore.value = 'Errore nel caricamento degli utenti';
+    } catch (err: any) {
+        errore.value = err.response?.data?.message || 'Errore nel caricamento degli utenti';
     }
 };
 
 const cambiaRuolo = async (id: number, nuovoRuolo: string) => {
+    errore.value = '';
     try {
         await axios.put(`/api/admin/utenti/${id}/ruolo`, { ruolo: nuovoRuolo });
         await caricaUtenti();
-    } catch (err) {
-        errore.value = 'Errore aggiornamento ruolo';
+    } catch (err: any) {
+        errore.value = err.response?.data?.message || 'Errore aggiornamento ruolo';
     }
 };
 
 const eliminaUtente = async (id: number) => {
+    errore.value = '';
     try {
         await axios.delete(`/api/admin/utenti/${id}`);
         await caricaUtenti();
-    } catch (err) {
-        errore.value = 'Errore eliminazione utente';
+    } catch (err: any) {
+        errore.value = err.response?.data?.message || 'Errore eliminazione utente';
     }
 };
 

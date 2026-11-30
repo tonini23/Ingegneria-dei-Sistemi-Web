@@ -66,7 +66,7 @@ onMounted(async () => {
                                 >Tutor</router-link
                             >
                         </li>
-                        <li class="nav-item" v-if="auth.user?.Ruolo === 'admin'">
+                        <li class="nav-item" v-if="auth.utente?.Ruolo === 'admin'">
                             <router-link
                                 to="/admin"
                                 class="nav-link text-white ps-0"

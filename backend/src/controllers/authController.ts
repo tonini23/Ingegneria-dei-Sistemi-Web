@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { pool } from '../utils/db';
 import { GetUtenteVerificato, SetUtente, UnsetUtente, Utente } from '../utils/auth';
+import { isOwnerOrAdmin } from '../middleware/authMiddleware';
 import { getPasswordValidationErrors, hashPassword, verifyDummyPassword, verifyPassword } from '../utils/password';
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -147,11 +148,7 @@ export const login = async (req: Request, res: Response) => {
 
 export const logout = async (req: Request, res: Response) => {
     try {
-        const utente = await GetUtenteVerificato(req, res);
-        if (!utente) {
-            res.status(401).json({ message: 'Questa operazione richiede il login' });
-            return;
-        }
+        const utente = req.utente!;
 
         // Incrementa token_version sul DB: revoca immediata del JWT lato server
         await pool
@@ -167,35 +164,20 @@ export const logout = async (req: Request, res: Response) => {
 };
 
 export const getProfile = async (req: Request, res: Response) => {
-    try {
-        // Recupera i dati decodificati dal cookie
-        const utente = await GetUtenteVerificato(req, res);
-        
-        // Se il cookie non c'è o è scaduto, restituisci errore 401
-        if (!utente) {
-            res.status(401).json({ message: 'Nessun utente loggato' });
-            return;
-        }
-
-        const { token_version, ...utentePubblico } = utente;
-        // Restituisci l'oggetto utente (che contiene Id, Nome, ecc.)
-        res.json(utentePubblico);
-    } catch (err) {
-        console.error('Errore recupero profilo:', err);
-        res.status(500).json({ message: 'Errore interno del server' });
-    }
+    const { token_version, ...utentePubblico } = req.utente!;
+    res.json(utentePubblico);
 };
 
 export const updateUtente = async (req: Request, res: Response) => {
     try {
-        const utenteLoggato = await GetUtenteVerificato(req, res);
-        if (!utenteLoggato) {
-            res.status(401).json({ message: 'Autenticazione richiesta.' });
-            return;
-        }
+        const utenteLoggato = req.utente!;
 
         const targetId = Number(req.params.id);
-        if (utenteLoggato.Id !== targetId && utenteLoggato.Ruolo !== 'admin') {
+        if (!Number.isInteger(targetId) || targetId <= 0) {
+            res.status(400).json({ message: 'ID utente non valido.' });
+            return;
+        }
+        if (!isOwnerOrAdmin(utenteLoggato, targetId)) {
             res.status(403).json({ message: 'Non autorizzato a modificare questo profilo.' });
             return;
         }
