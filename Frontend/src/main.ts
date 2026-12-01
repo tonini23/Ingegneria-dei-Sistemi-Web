@@ -1,5 +1,13 @@
 import { createApp } from 'vue'
 import { createRouter, createWebHistory, Router} from 'vue-router';
+import axios from 'axios';
+
+
+// Configurazione CSRF automatica su tutte le richieste state-changing (Double Submit Cookie)
+axios.defaults.withCredentials = true;
+axios.defaults.xsrfCookieName = 'studibo_csrf';
+axios.defaults.xsrfHeaderName = 'X-CSRF-Token';
+axios.get('/api/auth/csrf-token').catch(() => {});
 
 
 import 'bootstrap/dist/css/bootstrap.min.css'

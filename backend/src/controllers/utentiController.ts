@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { pool } from '../utils/db';
+import { logSecurityEvent } from '../utils/logger';
 import { formatZodError, positiveIntIdSchema, updateRuoloSchema} from '../utils/validation';
 
 // Principio del minimo privilegio + LIMIT (A01/A05:2025)
@@ -69,6 +70,13 @@ export const updateRuoloUtente = async (req: Request, res: Response) => {
             return;
         }
 
+        logSecurityEvent({
+            eventType: 'ADMIN_ROLE_CHANGED',
+            outcome: 'SUCCESS',
+            req,
+            targetResource: `utente:${targetId}`,
+            details: `Nuovo ruolo assegnato: ${ruolo}`,
+        });
         res.json({ message: 'Ruolo aggiornato' });
     } catch (error) {
         console.error('Errore aggiornamento ruolo:', error);
@@ -101,6 +109,13 @@ export const deleteUtente = async (req: Request, res: Response) => {
             return;
         }
 
+        logSecurityEvent({
+            eventType: 'ADMIN_USER_DELETED',
+            outcome: 'SUCCESS',
+            req,
+            targetResource: `utente:${targetId}`,
+            details: 'Account eliminato da amministratore',
+        });
         res.json({ message: 'Utente eliminato' });
     } catch (error) {
         console.error('Errore eliminazione utente:', error);

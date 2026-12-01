@@ -3,6 +3,7 @@ import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { pool } from '../utils/db';
 import { GetUtenteVerificato, SetUtente, UnsetUtente, Utente } from '../utils/auth';
 import { isOwnerOrAdmin } from '../middleware/authMiddleware';
+import { logSecurityEvent } from '../utils/logger';
 import { getPasswordValidationErrors, hashPassword, verifyDummyPassword, verifyPassword } from '../utils/password';
 import { formatZodError, loginSchema, positiveIntIdSchema, registrazioneSchema, updateUtenteSchema } from '../utils/validation';
 
@@ -65,6 +66,13 @@ export const registrazione = async (req: Request, res: Response) => {
         const newUtente = rows[0] as Utente;
 
         SetUtente(req, res, newUtente);
+        logSecurityEvent({
+            eventType: 'REGISTER_SUCCESS',
+            outcome: 'SUCCESS',
+            req,
+            actorUserId: newUtente.Id,
+            details: 'Nuovo account registrato',
+        });
         const { token_version, ...utentePubblico } = newUtente;
         res.status(201).json({ message: 'Utente registrato con successo', utente: utentePubblico });
     } catch (err: any) {
@@ -104,6 +112,13 @@ export const login = async (req: Request, res: Response) => {
         const isLocked = utenteData?.locked_until && new Date(utenteData.locked_until) > new Date();
         if (!utenteData || isLocked) {
             await verifyDummyPassword(password);
+            logSecurityEvent({
+                eventType: isLocked ? 'LOGIN_LOCKED_ACCOUNT' : 'LOGIN_FAILED',
+                outcome: isLocked ? 'ALERT' : 'FAILURE',
+                req,
+                actorUserId: utenteData?.Id ?? null,
+                details: isLocked ? 'Tentativo su account bloccato' : 'Credenziali non valide',
+            });
             res.status(401).json({ message: 'Email o password non validi' });
             return;
         }
@@ -112,16 +127,24 @@ export const login = async (req: Request, res: Response) => {
         const { valid, needsRehash } = await verifyPassword(password, utenteData.Password);
         if (!valid) {
             const tentativi = (utenteData.failed_login_attempts ?? 0) + 1;
-            const sqlLock =
-                tentativi >= MAX_FAILED_ATTEMPTS
-                    ? 'UPDATE utenti SET failed_login_attempts = ?, locked_until = DATE_ADD(NOW(), INTERVAL ? MINUTE) WHERE Id = ?'
-                    : 'UPDATE utenti SET failed_login_attempts = ? WHERE Id = ?';
-            const params =
-                tentativi >= MAX_FAILED_ATTEMPTS
-                    ? [tentativi, LOCKOUT_MINUTES, utenteData.Id]
-                    : [tentativi, utenteData.Id];
+            const lockedNow = tentativi >= MAX_FAILED_ATTEMPTS;
+            const sqlLock = lockedNow
+                ? 'UPDATE utenti SET failed_login_attempts = ?, locked_until = DATE_ADD(NOW(), INTERVAL ? MINUTE) WHERE Id = ?'
+                : 'UPDATE utenti SET failed_login_attempts = ? WHERE Id = ?';
+            const params = lockedNow
+                ? [tentativi, LOCKOUT_MINUTES, utenteData.Id]
+                : [tentativi, utenteData.Id];
 
             await pool.promise().execute(sqlLock, params);
+            logSecurityEvent({
+                eventType: lockedNow ? 'ACCOUNT_LOCKED' : 'LOGIN_FAILED',
+                outcome: lockedNow ? 'ALERT' : 'FAILURE',
+                req,
+                actorUserId: utenteData.Id,
+                details: lockedNow
+                    ? `Account bloccato per ${LOCKOUT_MINUTES} minuti dopo ${tentativi} errori`
+                    : `Tentativo fallito (${tentativi}/${MAX_FAILED_ATTEMPTS})`,
+            });
             res.status(401).json({ message: 'Email o password non validi' });
             return;
         }
@@ -149,6 +172,13 @@ export const login = async (req: Request, res: Response) => {
             Ruolo: utenteData.Ruolo,
             token_version: utenteData.token_version,
         });
+        logSecurityEvent({
+            eventType: 'LOGIN_SUCCESS',
+            outcome: 'SUCCESS',
+            req,
+            actorUserId: utenteData.Id,
+            details: 'Autenticazione completata',
+        });
         res.json({ message: 'Login effettuato con successo' });
     } catch (err) {
         console.error('Errore login:', err);
@@ -166,6 +196,12 @@ export const logout = async (req: Request, res: Response) => {
             .execute('UPDATE utenti SET token_version = token_version + 1 WHERE Id = ?', [utente.Id]);
 
         UnsetUtente(req, res);
+        logSecurityEvent({
+            eventType: 'LOGOUT',
+            outcome: 'SUCCESS',
+            req,
+            details: 'Sessione revocata',
+        });
         res.json({ message: 'Logout effettuato con successo' });
     } catch (err) {
         console.error('Errore logout:', err);

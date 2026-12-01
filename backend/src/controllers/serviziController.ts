@@ -8,6 +8,7 @@ import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { config } from '../utils/config';
 import { pool } from '../utils/db';
 import { isOwnerOrAdmin } from '../middleware/authMiddleware';
+import { logSecurityEvent } from '../utils/logger';
 import { externalServiceSchema, formatZodError, positiveIntIdSchema, uploadFileSchema} from '../utils/validation';
 
 // Directory di storage fuori da public/
@@ -121,6 +122,12 @@ export const uploadFile = async (req: Request, res: Response) => {
         // Controllo Magic Bytes + coerenza con estensione allow-list (.png, .jpg, .pdf)
         const detected = detectRealFileType(buffer);
         if (!detected || !detected.allowedInputExts.includes(inputExt)) {
+            logSecurityEvent({
+                eventType: 'UPLOAD_REJECTED',
+                outcome: 'BLOCKED',
+                req,
+                details: `Formato o magic bytes non validi per file: ${safeOriginalName}`,
+            });
             res.status(400).json({
                 message: 'Formato file non consentito. Sono ammessi solo PNG, JPEG e PDF validi.',
             });
@@ -205,7 +212,13 @@ export const downloadFile = async (req: Request, res: Response) => {
         const currentHash = Buffer.from(computeSha256Hex(buffer), 'hex');
         const expectedHash = Buffer.from(String(fileMeta.sha256_hash), 'hex');
         if (currentHash.length !== expectedHash.length || !crypto.timingSafeEqual(currentHash, expectedHash)) {
-            console.error(`Integrità compromessa per il file ID ${fileMeta.Id}`);
+            logSecurityEvent({
+                eventType: 'FILE_INTEGRITY_FAILED',
+                outcome: 'ALERT',
+                req,
+                targetResource: `file:${fileMeta.Id}`,
+                details: 'Hash SHA-256 non corrispondente durante download',
+            });
             res.status(500).json({ message: 'Verifica di integrità del file fallita.' });
             return;
         }
@@ -245,6 +258,12 @@ export const chiamaServizioEsterno = async (req: Request, res: Response) => {
             return;
         }
         if (!ALLOWED_EXTERNAL_HOSTS.has(targetUrl.hostname.toLowerCase())) {
+            logSecurityEvent({
+                eventType: 'SSRF_BLOCKED',
+                outcome: 'ALERT',
+                req,
+                details: `Host fuori allow-list: ${targetUrl.hostname}`,
+            });
             res.status(403).json({ message: 'Host esterno non presente nella allow-list.' });
             return;
         }
@@ -255,6 +274,12 @@ export const chiamaServizioEsterno = async (req: Request, res: Response) => {
             resolvedAddresses.length === 0 ||
             resolvedAddresses.some((entry) => isPrivateOrReservedIp(entry.address))
         ) {
+            logSecurityEvent({
+                eventType: 'SSRF_BLOCKED',
+                outcome: 'ALERT',
+                req,
+                details: `Risoluzione DNS verso IP riservato/privato per ${targetUrl.hostname}`,
+            });
             res.status(403).json({ message: 'Destinazione di rete non consentita.' });
             return;
         }
