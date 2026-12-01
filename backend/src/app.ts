@@ -90,7 +90,7 @@ app.use('/', materieRouter);
 app.use('/', utentiRouter);
 app.use('/', serviziRouter);
 
-// 8. Gestione 404 e gestione errori globale (A10:2025)
+// Gestione 404 e gestione errori globale (A10:2025)
 app.use(notFoundHandler);
 app.use(globalErrorHandler);
 

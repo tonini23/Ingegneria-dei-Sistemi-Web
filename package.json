@@ -1,29 +1,16 @@
 {
   "name": "ingegneria-dei-sistemi-web",
   "version": "1.23.0",
+  "private": true,
   "description": "Progetto per l'esame di Ingegneria dei Sistemi Web del corso LP tecnologie dei sistemi informatici svolto da Andrea Tonini e Lisandro Antonioli nell'anno accademico 2025-2026.",
-  "main": "server/app.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "scripts": {
+    "audit:backend": "npm --prefix backend audit --audit-level=moderate",
+    "audit:frontend": "npm --prefix Frontend audit --audit-level=moderate"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tonini23/Ingegneria-dei-Sistemi-Web.git"
   },
   "author": "Andrea Tonini Lisandro Antonioli",
-  "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/tonini23/Ingegneria-dei-Sistemi-Web/issues"
-  },
-  "homepage": "https://github.com/tonini23/Ingegneria-dei-Sistemi-Web#readme",
-  "type": "module",
-  "dependencies": {
-    "express": "^5.2.1",
-    "mysql2": "^3.16.0"
-  },
-  "devDependencies": {
-    "@types/node": "^25.0.3",
-    "tsx": "^4.21.0",
-    "typescript": "^5.9.3"
-  }
+  "license": "ISC"
 }

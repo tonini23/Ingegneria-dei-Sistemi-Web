@@ -2,105 +2,38 @@ import axios from "axios";
 import { Prenotazione } from "../types";
 
 interface AddPrenotazioneRequest {
-  Data: string;
-  Ora: string;
-  Localita: string;
+  data: string;
+  ora: string;
+  localita: string;
   id_materia: number;
-  id_tutor?: number;
-  id_studente?: number;
 }
 
-interface cercaDisponibilitaRequest {
+interface CercaDisponibilitaRequest {
   data?: string;
   id_materia?: number;
   localita?: string;
 }
 
-interface PrenotazioniResponse extends Array<Prenotazione> {}
-
-interface cercaDisponibilitaResponse {
-  disponibili: Prenotazione[];
-  count: number;
-}
-
 export const prenotazioniService = {
-  async getPrenotazioniByUtente(id: number): Promise<PrenotazioniResponse> {
-    try {
-      const response = await axios.get<PrenotazioniResponse>(
-        `/api/prenotazioni/${id}`,
-      );
-      return response.data;
-    } catch (error) {
-      console.error("Errore recupero prenotazioni:", error);
-      throw error;
-    }
+  async getPrenotazioniByUtente(id: number): Promise<Prenotazione[]> {
+    const response = await axios.get<Prenotazione[]>(`/api/prenotazioni/${id}`);
+    return response.data;
   },
 
-  async addPrenotazione(
-    id: number,
-    data: AddPrenotazioneRequest,
-  ): Promise<Prenotazione> {
-    try {
-      const response = await axios.post<Prenotazione>(
-        `/api/prenotazioni/${id}`,
-        {
-          Data: data.Data,
-          Ora: data.Ora,
-          Localita: data.Localita,
-          id_materia: data.id_materia,
-          id_tutor: data.id_tutor,
-          id_studente: data.id_studente,
-        },
-      );
-      return response.data;
-    } catch (error) {
-      console.error("Errore aggiunta prenotazione:", error);
-      throw error;
-    }
+  async addPrenotazione(data: AddPrenotazioneRequest): Promise<{ message: string }> {
+    const response = await axios.post<{ message: string }>("/api/prenotazioni", data);
+    return response.data;
   },
 
   async deletePrenotazione(id: number): Promise<{ message: string }> {
-    try {
-      const response = await axios.delete<{ message: string }>(
-        `/api/prenotazioni/${id}`,
-      );
-      return response.data;
-    } catch (error) {
-      console.error("Errore cancellazione prenotazione:", error);
-      throw error;
-    }
+    const response = await axios.delete<{ message: string }>(`/api/prenotazioni/${id}`);
+    return response.data;
   },
 
-  async cercaDisponibilita(
-    params: cercaDisponibilitaRequest,
-  ): Promise<cercaDisponibilitaResponse> {
-    try {
-      const response = await axios.get<cercaDisponibilitaResponse>(
-        "/api/disponibilita/cerca",
-        {
-          params: {
-            data: params.data,
-            id_materia: params.id_materia,
-            localita: params.localita,
-          },
-        },
-      );
-      return response.data;
-    } catch (error) {
-      console.error("Errore ricerca disponibilità:", error);
-      throw error;
-    }
-  },
-
-  async getPrenotazioneById(id: number): Promise<Prenotazione> {
-    try {
-      const response = await axios.get<Prenotazione>(
-        `/api/prenotazioni/dettaglio/${id}`,
-      );
-      return response.data;
-    } catch (error) {
-      console.error("Errore recupero prenotazione:", error);
-      throw error;
-    }
+  async cercaDisponibilita(params: CercaDisponibilitaRequest): Promise<Prenotazione[]> {
+    const response = await axios.get<Prenotazione[]>("/api/disponibilita/cerca", {
+      params,
+    });
+    return response.data;
   },
 };

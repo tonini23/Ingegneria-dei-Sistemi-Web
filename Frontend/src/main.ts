@@ -19,7 +19,6 @@ import App from './App.vue'
 import Home from './pages/Home.vue';
 import Login from './pages/Login.vue';
 import Profilo from './pages/Profilo.vue';
-import PassDimenticata from './pages/PassDimenticata.vue';
 import Registrazione from './pages/Registrazione.vue';
 import Studente from './pages/Studente.vue';
 import Tutor from './pages/Tutor.vue';
@@ -40,7 +39,6 @@ const router: Router = createRouter({
     { path: '/tutor', component: Tutor },
     { path: '/admin', component: Admin, meta: { requiresAdmin: true } },
     { path: '/servizi', component: Servizi, meta: { requiresAuth: true } },
-    { path: '/pass_dimenticata', component: PassDimenticata },
     { path: "/:pathMatch(.*)*", component: NotFound } 
   ]
 })

@@ -1,39 +1,39 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "",
-  "main": "app.js",
+  "description": "Backend API per StudiBO",
+  "main": "dist/app.js",
   "scripts": {
     "dev": "npx ts-node src/app.ts",
     "build": "npx tsc",
     "start": "node dist/app.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "audit": "npm audit --audit-level=moderate"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "@types/bcrypt": "^6.0.0",
-    "@types/cookie-parser": "^1.4.10",
+    "@types/bcrypt": "6.0.0",
+    "@types/cookie-parser": "1.4.10",
     "@types/cors": "2.8.19",
-    "@types/express": "^5.0.6",
-    "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^25.0.3",
-    "nodemon": "^3.1.11",
-    "ts-node": "^1.7.1",
-    "typescript": "^5.9.3"
+    "@types/express": "5.0.6",
+    "@types/jsonwebtoken": "9.0.10",
+    "@types/node": "25.0.3",
+    "nodemon": "3.1.11",
+    "ts-node": "1.7.1",
+    "typescript": "5.9.3"
   },
   "dependencies": {
     "argon2": "0.45.2",
-    "bcrypt": "^6.0.0",
-    "cookie-parser": "^1.4.7",
+    "bcrypt": "6.0.0",
+    "cookie-parser": "1.4.7",
     "cors": "2.8.6",
     "dotenv": "18.0.10",
-    "express": "^5.2.1",
+    "express": "5.2.1",
     "express-rate-limit": "8.7.5",
     "helmet": "8.3.0",
-    "jsonwebtoken": "^9.0.3",
-    "mysql2": "^3.24.6",
+    "jsonwebtoken": "9.0.3",
+    "mysql2": "3.24.6",
     "zod": "4.6.7"
   }
 }

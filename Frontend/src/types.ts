@@ -4,10 +4,8 @@ export interface Utente {
     Cognome: string;
     Matricola: number; 
     Email: string;
-    Password: string;
-    Ruolo?: string;
+    Ruolo?: 'user' | 'admin';
 }
-
 
 export interface Materia {
     Id: number;
@@ -21,11 +19,15 @@ export interface Prenotazione {
     Data: string;      
     Ora: string;       
     Localita: string;  
+    id_materia?: number;
     materia_nome?: string; 
-    nome_studente: string;    
-    cognome_studente: string; 
-    nome_tutor: string;    
-    cognome_tutor: string; 
+    nome_studente?: string;    
+    cognome_studente?: string; 
+    nome_tutor?: string;    
+    cognome_tutor?: string; 
+    tutor_nome?: string;
+    tutor_cognome?: string;
     id_tutor: number;
-    id_studente: number;
+    id_studente: number | null;
+    matchPercentage?: number;
 }
