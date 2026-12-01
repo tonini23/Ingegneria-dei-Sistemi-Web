@@ -295,11 +295,33 @@ export const chiamaServizioEsterno = async (req: Request, res: Response) => {
             },
         });
 
-        const rawText = await response.text();
-        if (Buffer.byteLength(rawText, 'utf8') > MAX_EXTERNAL_RESPONSE_BYTES) {
+        // Lettura streaming con interruzione immediata se supera 200 KB (A10:2025 — Uncontrolled Resource Consumption )
+        const contentLength = Number(response.headers.get('content-length') || 0);
+        if (contentLength > MAX_EXTERNAL_RESPONSE_BYTES) {
+            await response.body?.cancel();
             res.status(502).json({ message: 'Risposta del servizio esterno troppo grande.' });
             return;
         }
+
+        const chunks: Buffer[] = [];
+        let totalBytes = 0;
+
+        if (response.body) {
+            const reader = response.body.getReader();
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                totalBytes += value.byteLength;
+                if (totalBytes > MAX_EXTERNAL_RESPONSE_BYTES) {
+                    await reader.cancel();
+                    res.status(502).json({ message: 'Risposta del servizio esterno troppo grande.' });
+                    return;
+                }
+                chunks.push(Buffer.from(value));
+            }
+        }
+
+        const rawText = Buffer.concat(chunks).toString('utf8');
 
         // Validazione formato JSON della risposta (A08:2025)
         let parsedJson: unknown;
