@@ -94,7 +94,11 @@ app.use('/', serviziRouter);
 app.use(notFoundHandler);
 app.use(globalErrorHandler);
 
-// Avvio server
-app.listen(port, () => {
-    console.log(`Server in ascolto alla porta ${port} (${config.nodeEnv})`);
-}); 
+// Avvio server solo se eseguito direttamente (permette importazione pulita nei test)
+if (require.main === module) {
+    app.listen(port, () => {
+        console.log(`Server in ascolto alla porta ${port} (${config.nodeEnv})`);
+    });
+}
+
+export { app };
