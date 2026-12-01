@@ -57,6 +57,13 @@ Una volta avviati entrambi i servizi, il frontend sarà raggiungibile all'indiri
 
 Per arrestare i servizi utilizzare `CTRL + C` nei rispettivi terminali.
 
+---
+
+## Verifica Automatica (Security Tests)
+
+La suite automatica in `backend/tests/security.test.ts` (eseguibile con `npm --prefix backend test`) verifica che le vulnerabilità presenti nel codice di partenza non siano più sfruttabili.
+
+
 ## Note
 
 In caso di modifiche al codice TypeScript del backend, eseguire nuovamente `npm run build` prima di avviarlo.
