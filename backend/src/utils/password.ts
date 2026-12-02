@@ -1,5 +1,4 @@
 import argon2 from 'argon2';
-import bcrypt from 'bcrypt';
 
 // - Memoria minima: 19 MiB (19 * 1024 KiB)
 // - Iterazioni (timeCost): 2
@@ -72,27 +71,16 @@ export const hashPassword = async (password: string): Promise<string> => {
 export const verifyPassword = async (
     password: string,
     storedHash: string
-): Promise<{ valid: boolean; needsRehash: boolean }> => {
-    if (!storedHash || typeof password !== 'string') {
-        return { valid: false, needsRehash: false };
+): Promise<boolean> => {
+    if (!storedHash || typeof password !== 'string' ||
+        !storedHash.startsWith('$argon2')) {
+        return false;
     }
 
     try {
-        if (storedHash.startsWith('$argon2')) {
-            const valid = await argon2.verify(storedHash, password);
-            const needsRehash = valid ? argon2.needsRehash(storedHash, ARGON2_OPTIONS) : false;
-            return { valid, needsRehash };
-        }
-
-        // Compatibilità con gli hash bcrypt pre-esistenti nel DB (migrazione trasparente al primo login)
-        if (storedHash.startsWith('$2')) {
-            const valid = await bcrypt.compare(password, storedHash);
-            return { valid, needsRehash: valid };
-        }
-
-        return { valid: false, needsRehash: false };
+        return await argon2.verify(storedHash, password);
     } catch {
-        return { valid: false, needsRehash: false };
+        return false;
     }
 };
 

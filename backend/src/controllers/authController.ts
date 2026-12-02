@@ -123,8 +123,8 @@ export const login = async (req: Request, res: Response) => {
             return;
         }
 
-        // Verifica password (Argon2id + supporto migrazione da vecchi hash bcrypt)
-        const { valid, needsRehash } = await verifyPassword(password, utenteData.Password);
+        // Verifica password con Argon2id
+        const valid = await verifyPassword(password, utenteData.Password);
         if (!valid) {
             const tentativi = (utenteData.failed_login_attempts ?? 0) + 1;
             const lockedNow = tentativi >= MAX_FAILED_ATTEMPTS;
@@ -149,23 +149,13 @@ export const login = async (req: Request, res: Response) => {
             return;
         }
 
-        // Login riuscito: azzera lockout e migra ad Argon2id se l'hash era ancora bcrypt
-        if (needsRehash) {
-            const argonHash = await hashPassword(password);
-            await pool
-                .promise()
-                .execute(
-                    'UPDATE utenti SET Password = ?, failed_login_attempts = 0, locked_until = NULL WHERE Id = ?',
-                    [argonHash, utenteData.Id]
-                );
-        } else {
-            await pool
-                .promise()
-                .execute(
-                    'UPDATE utenti SET failed_login_attempts = 0, locked_until = NULL WHERE Id = ?',
-                    [utenteData.Id]
-                );
-        }
+        // Login riuscito: azzera i contatori di lockout
+        await pool
+            .promise()
+            .execute(
+                'UPDATE utenti SET failed_login_attempts = 0, locked_until = NULL WHERE Id = ?',
+                [utenteData.Id]
+            );
 
         SetUtente(req, res, {
             Id: utenteData.Id,
@@ -253,7 +243,7 @@ export const updateUtente = async (req: Request, res: Response) => {
 
         // Verifica password attuale prima di modificare un dato sensibile come l'email (A07:2025)
         if (emailChanged && utenteLoggato.Id === targetId) {
-            const { valid } = await verifyPassword(currentPassword ?? '', target.Password);
+            const valid = await verifyPassword(currentPassword ?? '', target.Password);
             if (!valid) {
                 res.status(401).json({ message: "Password attuale richiesta o non corretta per cambiare l'email." });
                 return;

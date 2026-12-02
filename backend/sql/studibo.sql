@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Creato il: Nov 28, 2026 alle 00:20
+-- Creato il: Dic 02, 2026 alle 01:12
 -- Versione del server: 10.4.32-MariaDB
 -- Versione PHP: 8.0.30
 
@@ -51,7 +51,8 @@ INSERT INTO `materie` (`Id`, `Nome`, `Corso`) VALUES
 (11, 'Interazione Uomo-Macchina', 'Tecnologie dei sistemi informatici'),
 (12, 'Sistemi Distribuiti e Cloud', 'Tecnologie dei sistemi informatici'),
 (13, 'Machine Learning e Intelligenza artificiale', 'Tecnologie dei sistemi informatici'),
-(14, 'Sviluppo Mobile', 'Tecnologie dei sistemi informatici');
+(14, 'Sviluppo Mobile', 'Tecnologie dei sistemi informatici'),
+(15, 'Laboratorio di Sicurezza dei Sistemi e Privacy', 'Tecnologie dei sistemi informatici');
 
 -- --------------------------------------------------------
 
@@ -74,28 +75,18 @@ CREATE TABLE `prenotazioni` (
 --
 
 INSERT INTO `prenotazioni` (`Id`, `Data`, `Ora`, `Localita`, `id_materia`, `id_tutor`, `id_studente`) VALUES
-(1, '2026-02-04', '16:00:00', 'Riccione', 1, 14, NULL),
-(2, '2026-02-08', '12:00:00', 'Lugo', 1, 14, NULL),
-(3, '2026-02-11', '16:00:00', 'Cesenatico', 1, 18, NULL),
-(4, '2026-03-03', '18:00:00', 'Rimini', 3, 17, NULL),
-(6, '2026-02-10', '14:00:00', 'Riccione', 2, 16, NULL),
-(8, '2026-02-08', '11:00:00', 'Forlì', 5, 17, 1),
-(9, '2026-02-25', '18:00:00', 'Lugo', 4, 17, NULL),
-(10, '2026-02-18', '10:00:00', 'Imola', 4, 17, NULL),
-(11, '2026-02-18', '12:00:00', 'Imola', 2, 17, 19),
-(12, '2026-03-10', '18:00:00', 'Riccione', 5, 14, NULL),
-(14, '2026-02-07', '10:00:00', 'Cesenatico', 5, 14, NULL),
-(15, '2026-02-10', '12:00:00', 'Faenza', 4, 14, NULL),
-(17, '2026-02-17', '15:00:00', 'Cesena', 5, 14, NULL),
-(18, '2026-02-19', '16:00:00', 'Cesena', 5, 1, NULL),
-(19, '2026-02-15', '18:00:00', 'Rimini', 2, 16, NULL),
-(51, '2026-02-11', '09:00:00', 'Online', 2, 18, 16),
-(52, '2026-02-02', '16:00:00', 'Online', 5, 20, NULL),
-(53, '2026-02-23', '17:00:00', 'Ningbo', 1, 17, 16),
-(66, '2026-02-01', '21:20:00', 'aa', 1, 19, NULL),
-(67, '2026-02-19', '17:50:00', 'Cattolica', 2, 19, NULL),
-(68, '2026-02-01', '02:54:00', 'proveeeeeee', 14, 19, NULL),
-(69, '2026-02-05', '18:00:00', 'Online', 1, 20, 1);
+(1, '2026-12-10', '15:00:00', 'Cesena', 15, 1, NULL),
+(2, '2026-12-12', '10:30:00', 'Online', 10, 1, 2),
+(3, '2026-12-14', '16:00:00', 'Bologna', 1, 2, NULL),
+(4, '2026-12-15', '14:00:00', 'Cesena', 15, 3, NULL),
+(5, '2026-12-16', '11:00:00', 'Rimini', 2, 3, 1),
+(6, '2026-12-18', '17:30:00', 'Online', 5, 4, NULL),
+(7, '2026-12-19', '09:30:00', 'Forlì', 6, 4, 2),
+(8, '2026-12-21', '15:30:00', 'Cesena', 15, 5, NULL),
+(9, '2027-01-11', '10:00:00', 'Online', 12, 5, 3),
+(10, '2027-01-13', '16:30:00', 'Bologna', 13, 2, NULL),
+(11, '2027-01-15', '14:30:00', 'Cesena', 10, 3, NULL),
+(12, '2027-01-18', '18:00:00', 'Online', 15, 1, 4);
 
 -- --------------------------------------------------------
 
@@ -118,16 +109,15 @@ CREATE TABLE `utenti` (
 
 --
 -- Dump dei dati per la tabella `utenti`
+-- (Password hashate con Argon2id: m=19456 KiB, t=2, p=1)
 --
 
 INSERT INTO `utenti` (`Id`, `Nome`, `Cognome`, `Matricola`, `Email`, `Password`, `Ruolo`, `token_version`, `failed_login_attempts`, `locked_until`) VALUES
-(1, 'andrea', 'tonini', 1146765, 'andrea.tonini4@studio.unibo.it', '$2b$10$ZWscbAUaMkLfLKh61PjgAu/OTAEm4UQqNs0sP0Tv8mHlPHrmBfgbG', 'admin', 0, 0, NULL),
-(14, 'Prova', 'Tonini', 1231232132, 'aaaaa@aaaa.com', '$2b$10$dH/Mdt4CEwJr.SlgT2hBAOHdgP9DA4LqPa.NJOPz27jM3KqcQ7Xbe', 'user', 0, 0, NULL),
-(16, 'Prova', 'Prova', 123123123, 'a@a', '$2b$10$bHGaVXRUu9jgoJnI6WMiI.T7loY0fqQrAAQjqgtWeqVnPuX8Flaj6', 'user', 0, 0, NULL),
-(17, 'Lu', 'Zhang', 8888888, 'lu@zhang', '$2b$10$x8VaCh8rZg8KfcFgZsRqu.vHgFQYIvAv9XpHMhBnrPyFn3IHDM42C', 'user', 0, 0, NULL),
-(18, 'Lisandro', 'Antonioli', 1231231, 'lisandroantonioli@studio.unibo.it', '$2b$10$ntdS0/Frqpepf8IefqM/OeQi4Dc2jC8t/uJ4E5DyzWmt583dv2ErK', 'user', 0, 0, NULL),
-(19, 'Patrik', 'Kossi', 19191919, 'swanton@viper.it', '$2b$10$g8ncH5Nv1VcWdxjQ0OxbHOOFRNIzc8fGUFZtUpQYhH2zvt9jHyweO', 'user', 0, 0, NULL),
-(20, 'Alessandro', 'Bruno', 11111111, 'alessandro@gmail.com', '$2b$10$lUzGBDQdgu3NNMfh7TxyZeFqmpDJCgaUfn4M5I4BKLkHjwR3IDAP6', 'user', 0, 0, NULL);
+(1, 'Andrea', 'Tonini', 1146765, 'andrea.tonini4@studio.unibo.it', '$argon2id$v=19$m=19456,t=2,p=1$yUxB+f1GTOZkfHM+fe2W6A$aAWy+odR8MruTU3LGhiTUXsfQ7c0doiBdUYElDwwMJc', 'admin', 0, 0, NULL),
+(2, 'Marco', 'Rossi', 1234567, 'marco.rossi@studio.unibo.it', '$argon2id$v=19$m=19456,t=2,p=1$JU7pnUh3Zt24Tn9ICmmKnQ$2iC/IjuP3Mgz2m360rEPndgGK9l4A/2G3xfa9IZu2c4', 'user', 0, 0, NULL),
+(3, 'Giulia', 'Bianchi', 2345678, 'giulia.bianchi@studio.unibo.it', '$argon2id$v=19$m=19456,t=2,p=1$WMeGj6flG9M1D8lwgfMq3g$DpddCl3ZcWxg5GK0PeinGib9thXvxAwl+qS4RUUJyXI', 'user', 0, 0, NULL),
+(4, 'Luca', 'Verdi', 3456789, 'luca.verdi@studio.unibo.it', '$argon2id$v=19$m=19456,t=2,p=1$bgEFLLfDpKoCuE1rx8EoIA$zV0L8wRr9TTqlefLO2a20xYRHcUEXzpLx3xZ3R1CCAk', 'user', 0, 0, NULL),
+(5, 'Elena', 'Conti', 4567890, 'elena.conti@studio.unibo.it', '$argon2id$v=19$m=19456,t=2,p=1$bXF2HQavIJ+LciqagNKP3w$s7oSCmHj5qCvY+BDFiUzSn6bP9q3c5rJl2dpb16qYXs', 'user', 0, 0, NULL);
 
 -- --------------------------------------------------------
 
@@ -213,19 +203,19 @@ ALTER TABLE `uploaded_files`
 -- AUTO_INCREMENT per la tabella `materie`
 --
 ALTER TABLE `materie`
-  MODIFY `Id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
+  MODIFY `Id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=16;
 
 --
 -- AUTO_INCREMENT per la tabella `prenotazioni`
 --
 ALTER TABLE `prenotazioni`
-  MODIFY `Id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=70;
+  MODIFY `Id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
 
 --
 -- AUTO_INCREMENT per la tabella `utenti`
 --
 ALTER TABLE `utenti`
-  MODIFY `Id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=21;
+  MODIFY `Id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT per la tabella `audit_logs`
